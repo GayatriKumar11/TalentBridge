@@ -1,0 +1,134 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  role      UserRole @default(ADVISOR)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  ADVISOR
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  industry    String
+  seniority   String
+  location    String
+  workMode    String    @map("work_mode") // remote, hybrid, onsite
+  cultureTags String[]  @default([]) @map("culture_tags")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  candidates ProjectCandidate[]
+  outreachLogs OutreachLog[]
+
+  @@index([industry])
+  @@index([location])
+  @@index([workMode])
+  @@map("projects")
+}
+
+model Candidate {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  phone           String?
+  location        String
+  experienceYears Int       @map("experience_years")
+  skills          String[]  @default([])
+  domains         String[]  @default([])
+  availabilityDate DateTime? @map("availability_date")
+  workPreferences String[]  @default([]) @map("work_preferences") // remote, hybrid, onsite
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  projects        ProjectCandidate[]
+  outreachLogs    OutreachLog[]
+
+  @@index([location])
+  @@index([skills])
+  @@index([domains])
+  @@map("candidates")
+}
+
+model ProjectCandidate {
+  id             String                @id @default(cuid())
+  projectId      String                @map("project_id")
+  candidateId    String                @map("candidate_id")
+  status         ProjectCandidateStatus @default(NEW)
+  advisorNotes   String?               @map("advisor_notes")
+  lastContactedAt DateTime?            @map("last_contacted_at")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+
+  project        Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  candidate      Candidate             @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, candidateId])
+  @@index([projectId])
+  @@index([candidateId])
+  @@index([status])
+  @@map("project_candidates")
+}
+
+enum ProjectCandidateStatus {
+  NEW
+  REVIEWED
+  REACHED_OUT
+  INTERESTED
+  SUBMITTED
+  INTERVIEWING
+  OFFERED
+  PLACED
+  REJECTED
+}
+
+model OutreachLog {
+  id             String          @id @default(cuid())
+  projectId      String          @map("project_id")
+  candidateId    String?         @map("candidate_id")
+  employerContact String?        @map("employer_contact")
+  type           OutreachType
+  direction      OutreachDirection
+  notes          String?
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  candidate      Candidate?      @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([candidateId])
+  @@index([createdAt])
+  @@map("outreach_logs")
+}
+
+enum OutreachType {
+  EMAIL
+  CALL
+  LINKEDIN
+  OTHER
+}
+
+enum OutreachDirection {
+  OUTBOUND
+  INBOUND
+}
